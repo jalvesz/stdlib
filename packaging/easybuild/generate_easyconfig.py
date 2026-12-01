@@ -6,26 +6,18 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import re
+import sys
 import tarfile
 from pathlib import Path
-from urllib.request import urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from release import download_archive, validate_archive, validate_version
 
 
-VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 TOOLCHAIN_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 TOOLCHAIN_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 BLAS_BACKENDS = {"builtin", "mkl"}
-ARCHIVE_URL = "https://github.com/fortran-lang/stdlib/archive/refs/tags/v{version}.tar.gz"
-EXPECTED_FILES = {"CMakeLists.txt", "VERSION", "config/CMakeLists.txt", "src/CMakeLists.txt"}
-
-
-def validate_version(version: str) -> str:
-    """Return *version* if it is a supported release version."""
-    if not VERSION_RE.fullmatch(version):
-        raise ValueError(f"invalid version {version!r}; expected MAJOR.MINOR.PATCH")
-    return version
 
 
 def validate_toolchain(name: str, version: str) -> tuple[str, str]:
@@ -45,26 +37,6 @@ def validate_blas_backend(backend: str) -> str:
     return backend
 
 
-def download_archive(version: str) -> tuple[bytes, str]:
-    """Download a release archive and return its bytes and URL."""
-    url = ARCHIVE_URL.format(version=version)
-    with urlopen(url) as response:  # noqa: S310 - URL is constructed from a validated version
-        return response.read(), url
-
-
-def validate_archive(data: bytes, version: str) -> None:
-    """Verify that an archive is a stdlib source archive for *version*."""
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-        names = {name.split("/", 1)[1] for name in archive.getnames() if "/" in name}
-        missing = EXPECTED_FILES - names
-        if missing:
-            raise ValueError(f"source archive is missing expected files: {', '.join(sorted(missing))}")
-        version_file = archive.extractfile(next(name for name in archive.getnames() if name.endswith("/VERSION")))
-        archived_version = version_file.read().decode().strip()
-        if archived_version != version:
-            raise ValueError(f"archive VERSION is {archived_version!r}, expected {version!r}")
-
-
 def render_recipe(template: str, version: str, toolchain: str, toolchain_version: str,
                   blas_backend: str, gcccore_version: str,
                   cmake_version: str, ninja_version: str, fypp_version: str,
@@ -82,13 +54,15 @@ def render_recipe(template: str, version: str, toolchain: str, toolchain_version
 
 
 def blas_configopts(backend: str) -> str:
-    """Return CMake options that select and require the requested BLAS backend."""
+    """Render CMake options that select and require the requested BLAS backend."""
     validate_blas_backend(backend)
     if backend == "mkl":
-        return ("-DFIND_BLAS=TRUE -DBLA_VENDOR=Intel10_64lp "
-                "-DCMAKE_REQUIRE_FIND_PACKAGE_BLAS=ON "
-                "-DCMAKE_REQUIRE_FIND_PACKAGE_LAPACK=ON")
-    return "-DFIND_BLAS=FALSE"
+        options = ("-DFIND_BLAS=TRUE", "-DBLA_VENDOR=Intel10_64lp",
+                   "-DCMAKE_REQUIRE_FIND_PACKAGE_BLAS=ON",
+                   "-DCMAKE_REQUIRE_FIND_PACKAGE_LAPACK=ON")
+    else:
+        options = ("-DFIND_BLAS=FALSE",)
+    return "\n".join(f"configopts += ' {option}'" for option in options)
 
 
 def build_dependencies(gcccore_version: str, cmake_version: str = "3.27.6",

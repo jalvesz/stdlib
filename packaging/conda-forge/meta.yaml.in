@@ -1,0 +1,52 @@
+{% set name = "fortran_stdlib" %}
+{% set version = "@VERSION@" %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  url: https://github.com/fortran-lang/stdlib/archive/refs/tags/v{{ version }}.tar.gz
+  sha256: @SHA256@
+
+build:
+  number: 0
+  skip: true  # [win or build_platform != target_platform]
+  script:
+    - >
+      cmake ${CMAKE_ARGS} -G Ninja -B build
+      -DBUILD_SHARED_LIBS=ON
+      -DBUILD_TESTING=OFF
+      -DFIND_BLAS=OFF
+      -DCMAKE_INSTALL_MODULEDIR=include
+      -DWITH_QP=OFF
+      -DWITH_XDP=OFF
+    - cmake --build build --parallel ${CPU_COUNT}
+    - cmake --install build
+  run_exports:
+    - {{ pin_subpackage(name, max_pin='x.x') }}
+
+requirements:
+  build:
+    - {{ compiler('c') }}
+    - {{ compiler('fortran') }}
+    - cmake
+    - ninja
+    - fypp
+
+test:
+  requires:
+    - pkg-config
+  commands:
+    - pkg-config {{ name }} --exact-version {{ version }}
+    - test -f "${PREFIX}/include/stdlib_version.mod"
+    - test -f "${PREFIX}/lib/lib{{ name }}${SHLIB_EXT}"
+
+about:
+  home: https://github.com/fortran-lang/stdlib
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: Fortran standard library
+  doc_url: https://stdlib.fortran-lang.org
+  dev_url: https://github.com/fortran-lang/stdlib

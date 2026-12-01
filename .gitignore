@@ -40,6 +40,9 @@ doc/_generated/
 # Build directory for out-of-tree builds
 /build
 /stdlib-fpm
+/packaging/recipes/
+/packaging/easybuild/recipes/
+__pycache__/
 
 # Emacs backup files
 *~

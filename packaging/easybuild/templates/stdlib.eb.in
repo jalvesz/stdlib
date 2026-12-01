@@ -17,7 +17,8 @@ checksums = ['@CHECKSUM@']
 builddependencies = @BUILD_DEPENDENCIES@
 
 build_shared_libs = True
-configopts = '-DCMAKE_INSTALL_MODULEDIR=include @BLAS_CONFIGOPTS@'
+configopts = '-DCMAKE_INSTALL_MODULEDIR=include'
+@BLAS_CONFIGOPTS@
 
 sanity_check_paths = {
     'files': [

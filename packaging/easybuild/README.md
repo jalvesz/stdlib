@@ -8,8 +8,8 @@ submission to the central EasyBuild easyconfig repository.
 The generator and template are maintained independently from EasyBuild's
 upstream easyconfig files. The pinned EasyBuild checkout used by CI is only a
 dependency index for availability and dry-run resolution; it is not used as a
-source for the recipe text. The packaging files are covered by the MIT license
-in `packaging/easybuild/LICENSE`.
+source for the recipe text. The packaging files are covered by the repository's
+MIT license.
 
 ## Generate Locally
 
@@ -58,8 +58,9 @@ used.
 
 ## CI Workflow
 
-`.github/workflows/ci_easybuild.yml` runs for version tags matching
-`vMAJOR.MINOR.PATCH` and can also be started manually with a version input. It
+`.github/workflows/ci_easybuild.yml` runs for packaging pull requests, version
+tags matching `vMAJOR.MINOR.PATCH`, and manual dispatch with a version input.
+Pull requests exercise the existing 0.8.1 release. It
 generates and checks one recipe for each configured EasyBuild GCC and Intel
 toolchain and uploads them as workflow artifacts. It does not create commits or
 pull requests, and does not require credentials for, or modify,
@@ -74,6 +75,12 @@ the repository's configured GitHub Actions retention policy.
 CI checks each recipe with `eb --check-contrib` and performs an EasyBuild
 `--dry-run --robot` dependency resolution using a pinned revision of the
 `easybuilders/easybuild-easyconfigs` repository. 
+
+The pinned dependency index has no matching CMake and Ninja recipes for
+GCCcore 11.4.0, so GCC 11.4.0 is not included in the CI matrix. For several
+toolchains the available fypp recipe uses a different GCCcore version; CI
+checks dependency resolution, not whether those mixed toolchains work in an
+actual EasyBuild installation.
 
 ## Recipe Policy
 

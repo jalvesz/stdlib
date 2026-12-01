@@ -1,0 +1,120 @@
+name: Package channels
+
+on:
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/ci_packaging.yml'
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tagged release version without the leading v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select release
+        id: version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version="$INPUT_VERSION"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            version="$(tr -d '[:space:]' < packaging/ci-release-version)"
+          else
+            version="${TAG_NAME#v}"
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Test generators
+        run: |
+          python3 packaging/easybuild/test_generate_easyconfig.py
+          python3 packaging/test_generate_recipes.py
+      - name: Generate release recipes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 packaging/generate_recipes.py "$VERSION" --output-dir "$RUNNER_TEMP/recipes"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: package-recipes-input
+          path: ${{ runner.temp }}/recipes
+          if-no-files-found: error
+
+  conda:
+    needs: prepare
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: micromamba-shell {0}
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: package-recipes-input
+          path: recipes
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: packaging
+          create-args: >-
+            -c conda-forge
+            conda-build
+            conda-verify
+      - name: Build and test conda package
+        run: conda build --no-anaconda-upload -c conda-forge recipes/conda-forge/recipe
+      - uses: actions/upload-artifact@v5
+        with:
+          name: fortran-stdlib-${{ needs.prepare.outputs.version }}-conda-forge
+          path: recipes/conda-forge/recipe/meta.yaml
+          if-no-files-found: error
+
+  spack:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: package-recipes-input
+          path: recipes
+      - uses: actions/checkout@v7
+        with:
+          repository: spack/spack
+          ref: eb1c975907f4bd476e26da4b795a9d2ed3e53e97
+          path: spack
+      - name: Install Fortran compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gfortran
+      - name: Register and build Spack package
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/spack/bin:$PATH"
+          spack repo create "$RUNNER_TEMP/stdlib-repo" stdlib
+          repo="$RUNNER_TEMP/stdlib-repo/spack_repo/stdlib"
+          mkdir -p "$repo/packages/fortran_stdlib"
+          cp recipes/spack/fortran-stdlib/package.py "$repo/packages/fortran_stdlib/package.py"
+          spack repo add "$repo"
+          spack external find
+          spack install -j 2 "stdlib.fortran-stdlib@$VERSION"
+          prefix="$(spack location -i "stdlib.fortran-stdlib@$VERSION")"
+          test -f "$prefix/include/stdlib_version.mod"
+          test -f "$prefix/lib/libfortran_stdlib.so"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: fortran-stdlib-${{ needs.prepare.outputs.version }}-spack
+          path: recipes/spack/fortran-stdlib/package.py
+          if-no-files-found: error

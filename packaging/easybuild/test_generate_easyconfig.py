@@ -70,6 +70,7 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn("toolchain = {'name': 'intel', 'version': '2024a'}", recipe)
             self.assertIn("-DBLA_VENDOR=Intel10_64lp", recipe)
             self.assertIn("-DCMAKE_REQUIRE_FIND_PACKAGE_LAPACK=ON", recipe)
+            self.assertTrue(all(len(line) <= 120 for line in recipe.splitlines()))
             self.assertIn("checksums = ['", recipe)
             self.assertIn("('fypp', '3.2', '', ('GCCcore', '13.2.0'))", recipe)
             self.assertIn("-DCMAKE_INSTALL_MODULEDIR=include", recipe)
