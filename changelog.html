@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=7829b8a7"></script>
+    <script src="_static/documentation_options.js?v=30bda18d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'changelog';</script>
@@ -384,6 +384,15 @@
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">#</a></h2>
 <p>Changes to the existing modules</p>
 <ul class="simple">
+<li><p>Change in module <code class="docutils literal notranslate"><span class="pre">stdlib_linalg_iterative_solvers</span></code></p>
+<ul>
+<li><p>Fix memory leak in <code class="docutils literal notranslate"><span class="pre">stdlib_solve_pcg</span></code>, <code class="docutils literal notranslate"><span class="pre">stdlib_solve_bicgstab</span></code> and
+<code class="docutils literal notranslate"><span class="pre">stdlib_solve_gmres</span></code>: the internal preconditioner operator was not
+deallocated when <code class="docutils literal notranslate"><span class="pre">M</span></code> is not passed. The operator pointer is no longer
+shared between calls.
+<a class="reference external" href="https://github.com/fortran-lang/stdlib/issues/1254">#1254</a></p></li>
+</ul>
+</li>
 <li><p>Change in module <code class="docutils literal notranslate"><span class="pre">stdlib_hashmaps</span></code></p>
 <ul>
 <li><p>Fix memory leak in <code class="docutils literal notranslate"><span class="pre">chaining_hashmap_type</span></code> <code class="docutils literal notranslate"><span class="pre">remove</span></code>: a map entry was
@@ -410,6 +419,8 @@ with gfortran under <code class="docutils literal notranslate"><span class="pre"
 </ul>
 <p>Changes to the existing build system</p>
 <ul class="simple">
+<li><p>Added configuration and CI workflow for automating release notes generation
+<a class="reference external" href="https://github.com/fortran-lang/stdlib/issues/984">#984</a></p></li>
 <li><p>Fixed absolute paths in generated pkg-config file for external BLAS/LAPACK
 <a class="reference external" href="https://github.com/fortran-lang/stdlib/issues/1109">#1109</a></p></li>
 </ul>
