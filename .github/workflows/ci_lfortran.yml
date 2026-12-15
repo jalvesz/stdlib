@@ -33,9 +33,9 @@ jobs:
         version: "0.70.0"
 
     - name: Setup Fortran Package Manager
-      uses: fortran-lang/setup-fpm@v11
+      uses: fortran-lang/setup-fpm@v12
       with:
-        fpm-version: v0.12.0
+        fpm-version: v0.14.0
 
     - name: Preprocess sources
       run: python config/fypp_deployment.py --maxrank 4
