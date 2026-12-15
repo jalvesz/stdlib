@@ -9,11 +9,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  CMAKE_BUILD_PARALLEL_LEVEL: "2"
-  CTEST_PARALLEL_LEVEL: "2"
-  CTEST_TEST_TIMEOUT: "5"
-
 jobs:
   Build:
     runs-on: ubuntu-24.04
@@ -27,8 +22,8 @@ jobs:
       with:
         python-version: 3.x
 
-    - name: Install fypp
-      run: pip install --upgrade fypp
+    - name: Install requirements
+      run: pip install --upgrade -r config/requirements.txt
 
     - name: Setup LFortran
       uses: fortran-lang/setup-fortran@ad79180a5060be88908675707a2f797ec4c243f2 # PR #245
@@ -37,34 +32,13 @@ jobs:
         compiler: lfortran
         version: "0.70.0"
 
-    - name: Configure with CMake
-      run: >-
-        cmake -Wdev
-        -DCMAKE_BUILD_TYPE=Release
-        -DCMAKE_Fortran_COMPILER=${{ steps.setup-fortran.outputs.fc }}
-        -DCMAKE_C_COMPILER=${{ steps.setup-fortran.outputs.cc }}
-        -DCMAKE_MAXIMUM_RANK:STRING=4
-        -DCMAKE_INSTALL_PREFIX=$PWD/_dist
-        -DFIND_BLAS:BOOL=FALSE
-        -DWITH_XDP=off
-        -DWITH_QP=off
-        "-DCMAKE_Fortran_FLAGS=--legacy-array-sections"
-        -S . -B build
+    - name: Setup Fortran Package Manager
+      uses: fortran-lang/setup-fpm@v11
+      with:
+        fpm-version: v0.12.0
 
-    - name: Build
-      run: cmake --build build --parallel
+    - name: Preprocess sources
+      run: python config/fypp_deployment.py --maxrank 4
 
-    - name: Catch build fail
-      if: failure()
-      run: cmake --build build --verbose --parallel 1
-
-    - name: Test
-      run: >-
-        ctest
-        --test-dir build
-        --parallel
-        --output-on-failure
-        --no-tests=error
-
-    - name: Install project
-      run: cmake --install build
+    - name: Build and test
+      run: fpm test --compiler "${{ steps.setup-fortran.outputs.fc }}" --profile release --flag '--legacy-array-sections'
